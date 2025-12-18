@@ -1,0 +1,154 @@
+# ==================================
+# BAGIAN AWAL: IMPOR LIBRARY
+# ==================================
+import time
+import random
+import matplotlib.pyplot as plt
+from tabulate import tabulate
+
+# SOLUSI AGAR GRAFIK MUNCUL DI TERMINAL (Wajib untuk CLI di Windows/Linux)
+# Memaksa matplotlib menggunakan backend Tkinter
+import matplotlib
+matplotlib.use('TkAgg') 
+
+# ==================================
+# BAGIAN 1: DEFINISI ALGORITMA SORTING
+# ==================================
+
+# Quick Sort (Rekursif) - Kompleksitas Rata-rata O(n log n)
+def quick_sort(arr):
+    if len(arr) <= 1:
+        return arr
+    
+    # Memilih pivot (elemen tengah)
+    pivot = arr[len(arr) // 2]
+    
+    # Membagi array: left < pivot, middle = pivot, right > pivot
+    left = [x for x in arr if x < pivot]
+    middle = [x for x in arr if x == pivot]
+    right = [x for x in arr if x > pivot]
+    
+    # Mengurutkan bagian kiri dan kanan secara rekursif
+    return quick_sort(left) + middle + quick_sort(right)
+
+# Selection Sort (Iteratif) - Kompleksitas Selalu O(n^2)
+def selection_sort(arr):
+    n = len(arr)
+    for i in range(n):
+        # Cari elemen minimum di sisa array yang belum diurutkan
+        min_idx = i
+        for j in range(i + 1, n):
+            if arr[j] < arr[min_idx]:
+                min_idx = j
+
+        # Tukar elemen minimum dengan elemen pada posisi i
+        arr[i], arr[min_idx] = arr[min_idx], arr[i]
+    return arr
+
+
+# ==================================
+# BAGIAN 2: FUNGSI PENGUJIAN WAKTU
+# ==================================
+def measure_time(algorithm, data):
+    # Salinan data untuk menjaga data asli tetap utuh
+    data_copy = list(data)
+    start_time = time.perf_counter()
+    algorithm(data_copy)
+    end_time = time.perf_counter()
+    return end_time - start_time
+
+
+# ==================================
+# BAGIAN 3: EKSPERIMEN DAN ANALISIS (Loop Interaktif)
+# ==================================
+def get_user_input_sizes():
+    """Meminta pengguna memasukkan ukuran input (n) secara manual."""
+    while True:
+        # Memberikan panduan input N yang berjenjang untuk memastikan garis kurva terlihat
+        user_input = input("\nMasukkan ukuran input (n) yang akan diuji, pisahkan dengan koma (Contoh: 1000,5000,10000) atau ketik 'exit' untuk keluar: ")
+        if user_input.lower() == 'exit':
+            return None
+        try:
+            # Memisahkan string berdasarkan koma dan mengonversinya menjadi list integer
+            sizes = [int(s.strip()) for s in user_input.split(',')]
+            
+            if all(n > 0 for n in sizes):
+                # Mengurutkan input n (Wajib agar sumbu X dan grafik naik dengan benar)
+                return sorted(sizes) 
+            else:
+                print("Ukuran input harus bilangan bulat positif.")
+        except ValueError:
+            print("Input tidak valid. Pastikan Anda memasukkan angka bulat yang dipisahkan oleh koma.")
+
+# Loop Utama agar pengujian bisa dilakukan berkali-kali
+while True:
+    input_sizes = get_user_input_sizes()
+    
+    if input_sizes is None:
+        print("\nProgram dihentikan.")
+        break
+    
+    # --- Reset Data untuk Pengujian Baru ---
+    recursive_times = []
+    iterative_times = []
+    results_table = []
+    
+    results_table.append(["n", "Quick Sort (Rekursif) (s)", "Selection Sort (Iteratif) (s)"])
+
+    print("\n--- Memulai Pengujian ---")
+    
+    # Melakukan pengujian untuk setiap nilai n yang diinput pengguna
+    for n in input_sizes:
+        print(f"Menguji ukuran input: n={n}...")
+        random_data = [random.randint(1, 100000) for _ in range(n)]
+
+        time_quick = measure_time(quick_sort, random_data)
+        recursive_times.append(time_quick)
+
+        time_selection = measure_time(selection_sort, random_data)
+        iterative_times.append(time_selection)
+
+        results_table.append([n, f"{time_quick:.8f}", f"{time_selection:.8f}"])
+
+    # ==================================
+    # BAGIAN 4: TAMPILKAN HASIL TABEL
+    # ==================================
+
+    print("\n## Hasil Perbandingan Kinerja Algoritma Pengurutan")
+    print("\n### Tabel Waktu Eksekusi")
+    print(tabulate(results_table, headers="firstrow", tablefmt="fancy_grid"))
+
+    print("\n### Analisis Kompleksitas:")
+    print(r"Quick Sort (Rekursif): Kompleksitas Rata-rata O(n \log n)")
+    print(f"* **Selection Sort (Iteratif):** Kompleksitas Selalu $O(n^2)$.")
+    
+    # ==================================
+    # BAGIAN 5: VISUALISASI GRAFIK
+    # ==================================
+    
+    plt.figure(figsize=(10, 6))
+
+    # Plotting: Ini akan menjadi garis jika len(input_sizes) > 1
+    # Gambar yang Anda inginkan (kurva naik) akan tercapai jika N > 1 dan N terurut.
+    plt.plot(input_sizes, recursive_times, label='Quick Sort (Rekursif) - O(n log n)', marker='o', color='blue')
+    plt.plot(input_sizes, iterative_times, label='Selection Sort (Iteratif) - O(n²)', marker='o', color='red')
+
+    # Pengaturan Batas Sumbu X untuk memastikan titik tepi terlihat jelas
+    if len(input_sizes) > 1:
+        min_n = input_sizes[0]
+        max_n = input_sizes[-1]
+        # Melebar sedikit agar titik di tepi tidak terpotong (0.1 = 10% padding)
+        plt.xlim(min_n - (max_n - min_n) * 0.1, max_n + (max_n - min_n) * 0.1) 
+    else:
+        # Kasus khusus jika user hanya input 1 nilai N, fokuskan pandangan
+        plt.xlim(input_sizes[0] * 0.9, input_sizes[0] * 1.1)
+
+    plt.title(f'Perbandingan Waktu Eksekusi (Input: {input_sizes})')
+    plt.xlabel('Input (n) - Jumlah Likes')
+    plt.ylabel('Execution Time (seconds)')
+    plt.legend()
+    plt.grid(True, linestyle='--')
+    
+    # Tampilkan jendela grafik. Program akan PAUSE di sini sampai jendela DITUTUP.
+    print("\nGrafik muncul. Tutup jendela grafik untuk memasukkan input berikutnya.")
+    plt.show()
